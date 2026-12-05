@@ -1,0 +1,38 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+  --color-primary: oklch(0.53 0.19 259);
+  --color-primary-hover: oklch(0.48 0.19 259);
+  --color-primary-soft: oklch(0.96 0.025 259);
+  --color-primary-foreground: #ffffff;
+  --color-background: oklch(0.985 0.003 255);
+  --color-surface: #ffffff;
+  --color-border: oklch(0.92 0.008 255);
+  --color-muted: oklch(0.965 0.005 255);
+  --color-muted-foreground: oklch(0.52 0.02 257);
+  --color-foreground: oklch(0.25 0.03 260);
+  --color-destructive: oklch(0.58 0.21 27);
+  --animate-progress: progress-indeterminate 1.4s ease-in-out infinite;
+}
+
+@keyframes progress-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(250%); }
+}
+
+html,
+body {
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-feature-settings: "palt";
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  border-color: var(--color-border);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}

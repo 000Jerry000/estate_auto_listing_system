@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600"><rect width="800" height="600" fill="#f7f3ee"/>
+    <rect x="0" y="400" width="800" height="200" fill="#d6b48c"/>
+    <line x1="0" y1="400" x2="-60" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="100" y1="400" x2="40" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="200" y1="400" x2="140" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="300" y1="400" x2="240" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="400" y1="400" x2="340" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="500" y1="400" x2="440" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="600" y1="400" x2="540" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="700" y1="400" x2="640" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/><line x1="800" y1="400" x2="740" y2="600" stroke="rgba(0,0,0,0.08)" stroke-width="2"/>
+    <rect x="410" y="90" width="250" height="250" fill="#cfe6fb" stroke="#ffffff" stroke-width="12"/>
+    <line x1="535" y1="90" x2="535" y2="340" stroke="#fff" stroke-width="8"/>
+    <rect x="390" y="80" width="18" height="280" fill="#e8dccb"/>
+    <ellipse cx="290" cy="520" rx="210" ry="46" fill="#ebe1d6"/>
+    <rect x="90" y="360" width="300" height="90" rx="18" fill="#c4876a"/>
+    <rect x="80" y="330" width="320" height="50" rx="20" fill="#c4876a" opacity="0.85"/>
+    <rect x="230" y="470" width="140" height="14" rx="4" fill="#7b5a3c"/>
+    <rect x="245" y="484" width="8" height="30" fill="#7b5a3c"/><rect x="347" y="484" width="8" height="30" fill="#7b5a3c"/>
+    <rect x="110" y="150" width="140" height="100" fill="#ffffff" stroke="#d8cbb8" stroke-width="6"/>
+    <circle cx="700" cy="420" r="26" fill="#6b9f63"/><rect x="688" y="430" width="24" height="40" rx="4" fill="#bfa58a"/>
+    <rect x="0" y="0" width="800" height="30" fill="rgba(0,0,0,0.04)"/><rect x="16" y="556" width="96" height="28" rx="6" fill="rgba(0,0,0,0.35)"/><text x="64" y="575" font-family="sans-serif" font-size="14" fill="#fff" text-anchor="middle">イメージ</text></svg>

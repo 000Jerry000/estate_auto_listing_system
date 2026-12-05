@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="800" height="600"><rect width="800" height="600" fill="#eef1f4"/>
+    <rect x="0" y="430" width="800" height="170" fill="#d9cbb7"/>
+    <rect x="80" y="110" width="640" height="120" fill="#7f8c99" stroke="#d7d2ca" stroke-width="3"/>
+    <line x1="80" y1="110" x2="80" y2="230" stroke="#d7d2ca" stroke-width="3"/><line x1="240" y1="110" x2="240" y2="230" stroke="#d7d2ca" stroke-width="3"/><line x1="400" y1="110" x2="400" y2="230" stroke="#d7d2ca" stroke-width="3"/><line x1="560" y1="110" x2="560" y2="230" stroke="#d7d2ca" stroke-width="3"/>
+    <rect x="80" y="300" width="640" height="18" fill="#bfb6aa"/>
+    <rect x="80" y="318" width="640" height="130" fill="#7f8c99" stroke="#d7d2ca" stroke-width="3"/>
+    <rect x="130" y="360" width="60" height="6" rx="3" fill="#9c958b"/><rect x="290" y="360" width="60" height="6" rx="3" fill="#9c958b"/><rect x="450" y="360" width="60" height="6" rx="3" fill="#9c958b"/><rect x="610" y="360" width="60" height="6" rx="3" fill="#9c958b"/>
+    <rect x="160" y="286" width="150" height="16" rx="4" fill="#3d3d3d"/>
+    <circle cx="200" cy="294" r="12" fill="#555"/><circle cx="270" cy="294" r="12" fill="#555"/>
+    <rect x="460" y="282" width="120" height="20" rx="6" fill="#c9d3dc"/>
+    <path d="M520 250 q0 -30 30 -30" stroke="#9aa4ad" stroke-width="8" fill="none"/>
+    <rect x="80" y="240" width="640" height="44" fill="#e9eef2"/><rect x="16" y="556" width="96" height="28" rx="6" fill="rgba(0,0,0,0.35)"/><text x="64" y="575" font-family="sans-serif" font-size="14" fill="#fff" text-anchor="middle">イメージ</text></svg>

@@ -1,0 +1,650 @@
+// =====================================================================
+// タダヘヤ 物件収集・自動掲載管理システム — データベーススキーマ
+// PostgreSQL / Prisma 7
+// =====================================================================
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------
+
+enum UserRole {
+  ADMIN // 管理者: すべての操作 + システム設定
+  OPERATOR // 運用担当: 収集・投稿・編集
+  VIEWER // 閲覧のみ
+}
+
+enum SourceCode {
+  ATBB
+  ITANDI
+}
+
+enum ConnectionStatus {
+  CONNECTED
+  DISCONNECTED
+  ERROR
+}
+
+/// 物件の募集状況
+enum RecruitmentStatus {
+  AVAILABLE // 募集中
+  UNDER_REVIEW // 要確認（取得結果に存在しない等）
+  ENDED // 募集終了
+  CONTRACTED // 成約済み
+  DELISTED // 掲載終了
+  DELETED // 物件情報の削除
+}
+
+/// ジモティー掲載の状態
+enum ListingStatus {
+  DRAFT // 未投稿
+  PREPARING // 投稿準備中
+  PUBLISHING // 投稿中
+  PUBLISHED // 投稿済み
+  UPDATE_PENDING // 更新待ち
+  UPDATING // 更新中
+  DEACTIVATE_PENDING // 停止待ち
+  DEACTIVATED // 停止済み
+  ERROR // エラー
+}
+
+enum PropertyHistoryEvent {
+  CREATED
+  COLLECTED
+  UPDATED
+  STATUS_CHANGED
+  EDITED
+  MERGED
+  AVAILABILITY_CHECKED
+}
+
+enum ChangeUpdateStatus {
+  PENDING // 更新待ち
+  UPDATING // 更新中
+  APPLIED // 反映済み
+  NOT_PUBLISHED // 未掲載のため反映不要
+  FAILED // 失敗
+}
+
+enum DuplicateConfidence {
+  EXACT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum DuplicateStatus {
+  PENDING // 確認待ち
+  MERGED // 同一物件として統合
+  NOT_DUPLICATE // 別物件
+}
+
+enum ListingAction {
+  GENERATE
+  EDIT
+  PUBLISH
+  UPDATE
+  DEACTIVATE
+  DELETE
+  REPUBLISH
+  STATUS_SYNC
+  ERROR
+}
+
+enum JobType {
+  COLLECT_ATBB
+  COLLECT_ITANDI
+  DETECT_DUPLICATES
+  MONITOR_AVAILABILITY
+  DETECT_CHANGES
+  GENERATE_CONTENT
+  PUBLISH_LISTINGS
+  UPDATE_LISTINGS
+  DEACTIVATE_LISTINGS
+  RETRY_ERRORS
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+}
+
+enum JobTrigger {
+  MANUAL
+  SCHEDULE
+  CHAIN
+  RETRY
+  SYSTEM
+}
+
+enum TriggerMode {
+  INTERVAL // 一定間隔で実行
+  AFTER_COLLECTION // 物件収集の後に実行
+}
+
+enum OperationType {
+  COLLECTION
+  NORMALIZATION
+  DUPLICATE_DETECTION
+  AI_GENERATION
+  PUBLISHING
+  MONITORING
+  PROPERTY_UPDATE
+  DEACTIVATION
+  JOB
+  AUTH
+  SETTINGS
+}
+
+enum LogStatus {
+  SUCCESS
+  FAILURE
+  WARNING
+  INFO
+}
+
+enum RetryStatus {
+  PENDING // 再試行待ち
+  RETRYING // 再試行中
+  RESOLVED // 解決済み
+  FAILED // 再試行失敗
+  NOT_RETRYABLE // 再試行不可
+}
+
+enum DemoSourceStatus {
+  ACTIVE // 募集中
+  ENDED // 募集終了
+  CONTRACTED // 成約済み
+  DELISTED // 掲載終了
+  DELETED // 削除済み（404）
+}
+
+// ---------------------------------------------------------------------
+// Users / Auth / Audit
+// ---------------------------------------------------------------------
+
+model User {
+  id           String    @id @default(uuid()) @db.Uuid
+  email        String    @unique
+  name         String
+  passwordHash String
+  role         UserRole  @default(OPERATOR)
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  auditLogs           AuditLog[]
+  resolvedDuplicates  DuplicateCandidate[]
+  triggeredJobs       AutomationJob[]
+  listingHistories    ListingHistory[]
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String?  @db.Uuid
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  details    Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------
+// Sources
+// ---------------------------------------------------------------------
+
+model PropertySource {
+  id               String           @id @default(uuid()) @db.Uuid
+  code             SourceCode       @unique
+  name             String
+  description      String?
+  enabled          Boolean          @default(true)
+  connectionStatus ConnectionStatus @default(DISCONNECTED)
+  lastSyncAt       DateTime?
+  lastSuccessAt    DateTime?
+  lastError        String?
+  totalCollected   Int              @default(0)
+  errorCount       Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  properties     Property[]
+  collectionRuns CollectionRun[]
+}
+
+model CollectionRun {
+  id                  String     @id @default(uuid()) @db.Uuid
+  sourceId            String     @db.Uuid
+  source              PropertySource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  jobId               String?    @db.Uuid
+  job                 AutomationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  status              JobStatus  @default(RUNNING)
+  startedAt           DateTime   @default(now())
+  finishedAt          DateTime?
+  durationMs          Int?
+  fetchedCount        Int        @default(0)
+  createdCount        Int        @default(0)
+  updatedCount        Int        @default(0)
+  unchangedCount      Int        @default(0)
+  changeCount         Int        @default(0)
+  missingCount        Int        @default(0)
+  errorCount          Int        @default(0)
+  duplicateCandidates Int        @default(0)
+  message             String?
+
+  @@index([sourceId, startedAt])
+  @@index([startedAt])
+}
+
+// ---------------------------------------------------------------------
+// Properties
+// ---------------------------------------------------------------------
+
+model Property {
+  id                String            @id @default(uuid()) @db.Uuid
+  /// 画面表示用の連番ID（#1024 など）
+  displayId         Int               @unique @default(autoincrement())
+  sourceId          String            @db.Uuid
+  source            PropertySource    @relation(fields: [sourceId], references: [id], onDelete: Restrict)
+  sourceCode        SourceCode
+  sourcePropertyId  String
+  sourceUrl         String?
+  /// 元付業者の管理番号など、プラットフォーム横断で共通となり得る参照番号
+  managementCode    String?
+
+  name              String
+  normalizedName    String
+  address           String
+  normalizedAddress String
+  prefecture        String
+  city              String
+  street            String
+  latitude          Float?
+  longitude         Float?
+
+  rent              Int
+  managementFee     Int               @default(0)
+  deposit           Int               @default(0)
+  keyMoney          Int               @default(0)
+
+  floorPlan         String
+  buildingType      String
+  structure         String?
+  builtYear         Int?
+  builtMonth        Int?
+  buildingFloors    Int?
+  floor             Int?
+  roomNumber        String?
+  area              Float
+  availableDate     DateTime?
+  availableNote     String?
+  equipment         String[]
+  nearestStation    String?
+  stationLine       String?
+  walkingMinutes    Int?
+  description       String?
+
+  recruitmentStatus RecruitmentStatus @default(AVAILABLE)
+  statusChangedAt   DateTime?
+  /// 連続して取得結果に存在しなかった回数（募集終了判定の確認ルール用）
+  missingCount      Int               @default(0)
+  /// 取得元が募集終了等を明示した連続回数（確認回数のルール用）
+  explicitEndCount  Int               @default(0)
+  lastSeenAt        DateTime?
+  lastCheckedAt     DateTime?
+  needsUpdate       Boolean           @default(false)
+  /// 取得元で更新を検知し、詳細取得による変更検知が未実行
+  sourceCheckPending Boolean          @default(false)
+  contentHash       String?
+
+  /// 重複として統合された場合の統合先
+  duplicateOfId     String?           @db.Uuid
+  duplicateOf       Property?         @relation("PropertyDuplicate", fields: [duplicateOfId], references: [id], onDelete: SetNull)
+  duplicates        Property[]        @relation("PropertyDuplicate")
+
+  lastCollectedAt   DateTime?
+  sourceModifiedAt  DateTime?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  images              PropertyImage[]
+  histories           PropertyHistory[]
+  changes             PropertyChange[]
+  listing             Listing?
+  duplicateCandidatesA DuplicateCandidate[] @relation("CandidateA")
+  duplicateCandidatesB DuplicateCandidate[] @relation("CandidateB")
+  executionLogs       ExecutionLog[]
+  errorLogs           ErrorLog[]
+
+  @@unique([sourceId, sourcePropertyId])
+  @@index([recruitmentStatus])
+  @@index([sourceCode])
+  @@index([rent])
+  @@index([floorPlan])
+  @@index([lastCollectedAt])
+  @@index([createdAt])
+  @@index([prefecture, city])
+  @@index([normalizedAddress, roomNumber])
+  @@index([normalizedName])
+  @@index([managementCode])
+  @@index([needsUpdate])
+  @@index([sourceCheckPending])
+}
+
+model PropertyImage {
+  id         String   @id @default(uuid()) @db.Uuid
+  propertyId String   @db.Uuid
+  property   Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  url        String
+  caption    String?
+  kind       String?
+  sortOrder  Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  @@unique([propertyId, url])
+  @@index([propertyId, sortOrder])
+}
+
+model PropertyHistory {
+  id          String               @id @default(uuid()) @db.Uuid
+  propertyId  String               @db.Uuid
+  property    Property             @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  event       PropertyHistoryEvent
+  message     String
+  fromStatus  RecruitmentStatus?
+  toStatus    RecruitmentStatus?
+  snapshot    Json?
+  createdAt   DateTime             @default(now())
+
+  @@index([propertyId, createdAt])
+  @@index([event, createdAt])
+}
+
+model PropertyChange {
+  id           String             @id @default(uuid()) @db.Uuid
+  propertyId   String             @db.Uuid
+  property     Property           @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  field        String
+  fieldLabel   String
+  oldValue     String?
+  newValue     String?
+  detectedAt   DateTime           @default(now())
+  updateStatus ChangeUpdateStatus @default(PENDING)
+  appliedAt    DateTime?
+
+  @@index([propertyId, detectedAt])
+  @@index([detectedAt])
+  @@index([updateStatus])
+  @@index([field])
+}
+
+model DuplicateCandidate {
+  id           String              @id @default(uuid()) @db.Uuid
+  /// propertyAId < propertyBId となるよう正規化して保存
+  propertyAId  String              @db.Uuid
+  propertyA    Property            @relation("CandidateA", fields: [propertyAId], references: [id], onDelete: Cascade)
+  propertyBId  String              @db.Uuid
+  propertyB    Property            @relation("CandidateB", fields: [propertyBId], references: [id], onDelete: Cascade)
+  score        Int
+  confidence   DuplicateConfidence
+  reasons      String[]
+  status       DuplicateStatus     @default(PENDING)
+  resolvedById String?             @db.Uuid
+  resolvedBy   User?               @relation(fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolvedAt   DateTime?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([propertyAId, propertyBId])
+  @@index([status, score])
+}
+
+// ---------------------------------------------------------------------
+// Listings (Jimoty)
+// ---------------------------------------------------------------------
+
+model Listing {
+  id                 String        @id @default(uuid()) @db.Uuid
+  /// 1物件につき1掲載のみ（重複投稿防止）
+  propertyId         String        @unique @db.Uuid
+  property           Property      @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  templateId         String?       @db.Uuid
+  template           ListingTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  title              String
+  description        String
+  highlights         String[]
+  equipmentSummary   String
+  accessInfo         String
+  rentalConditions   String
+  imageUrls          String[]
+  locationText       String?
+
+  status             ListingStatus @default(DRAFT)
+  externalListingId  String?       @unique
+  externalUrl        String?
+  isSimulated        Boolean       @default(true)
+  publishedAt        DateTime?
+  lastSyncedAt       DateTime?
+  deactivatedAt      DateTime?
+  contentGeneratedAt DateTime?
+  contentEditedAt    DateTime?
+  generatorProvider  String?
+  lastError          String?
+  /// 楽観的ロック用。状態遷移ごとに加算
+  version            Int           @default(0)
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  histories ListingHistory[]
+  errorLogs ErrorLog[]
+
+  @@index([status])
+  @@index([publishedAt])
+  @@index([updatedAt])
+}
+
+model ListingHistory {
+  id                String         @id @default(uuid()) @db.Uuid
+  listingId         String         @db.Uuid
+  listing           Listing        @relation(fields: [listingId], references: [id], onDelete: Cascade)
+  action            ListingAction
+  fromStatus        ListingStatus?
+  toStatus          ListingStatus?
+  message           String
+  externalListingId String?
+  isSimulated       Boolean        @default(true)
+  steps             Json?
+  actorId           String?        @db.Uuid
+  actor             User?          @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt         DateTime       @default(now())
+
+  @@index([listingId, createdAt])
+  @@index([action, createdAt])
+}
+
+model ListingTemplate {
+  id                  String   @id @default(uuid()) @db.Uuid
+  name                String
+  description         String?
+  titleTemplate       String
+  descriptionTemplate String
+  sectionOrder        String[]
+  contactInfo         String
+  callToAction        String
+  isDefault           Boolean  @default(false)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  listings Listing[]
+
+  @@index([isDefault])
+}
+
+// ---------------------------------------------------------------------
+// Automation / Jobs
+// ---------------------------------------------------------------------
+
+model AutomationSetting {
+  id                String      @id @default(uuid()) @db.Uuid
+  jobType           JobType     @unique
+  name              String
+  description       String?
+  enabled           Boolean     @default(false)
+  triggerMode       TriggerMode @default(INTERVAL)
+  intervalMinutes   Int         @default(180)
+  batchSize         Int         @default(50)
+  maxRetries        Int         @default(3)
+  retryDelaySeconds Int         @default(60)
+  lastRunAt         DateTime?
+  nextRunAt         DateTime?
+  lastStatus        JobStatus?
+  lastMessage       String?
+  /// 同種ジョブの多重実行防止ロック
+  lockedUntil       DateTime?
+  lockedBy          String?
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+}
+
+model AutomationJob {
+  id              String     @id @default(uuid()) @db.Uuid
+  type            JobType
+  status          JobStatus  @default(QUEUED)
+  trigger         JobTrigger @default(MANUAL)
+  /// 同一キーのジョブは1件のみ（スケジュール重複実行の防止）
+  idempotencyKey  String?    @unique
+  payload         Json?
+  result          Json?
+  progress        Int        @default(0)
+  progressMessage String?
+  attempts        Int        @default(0)
+  maxAttempts     Int        @default(3)
+  error           String?
+  queuedAt        DateTime   @default(now())
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  durationMs      Int?
+  triggeredById   String?    @db.Uuid
+  triggeredBy     User?      @relation(fields: [triggeredById], references: [id], onDelete: SetNull)
+
+  collectionRuns CollectionRun[]
+  executionLogs  ExecutionLog[]
+  errorLogs      ErrorLog[]
+
+  @@index([type, queuedAt])
+  @@index([status])
+  @@index([queuedAt])
+}
+
+// ---------------------------------------------------------------------
+// Logs
+// ---------------------------------------------------------------------
+
+model ExecutionLog {
+  id         String        @id @default(uuid()) @db.Uuid
+  operation  OperationType
+  status     LogStatus
+  message    String
+  propertyId String?       @db.Uuid
+  property   Property?     @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  source     SourceCode?
+  jobId      String?       @db.Uuid
+  job        AutomationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  durationMs Int?
+  errorMessage String?
+  metadata   Json?
+  createdAt  DateTime      @default(now())
+
+  @@index([createdAt])
+  @@index([operation, createdAt])
+  @@index([status, createdAt])
+  @@index([propertyId])
+}
+
+model ErrorLog {
+  id           String        @id @default(uuid()) @db.Uuid
+  errorType    String
+  message      String
+  detail       String?
+  operation    OperationType
+  propertyId   String?       @db.Uuid
+  property     Property?     @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  listingId    String?       @db.Uuid
+  listing      Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  source       SourceCode?
+  jobId        String?       @db.Uuid
+  job          AutomationJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  recoverable  Boolean       @default(false)
+  retryStatus  RetryStatus   @default(PENDING)
+  retryCount   Int           @default(0)
+  retryPayload Json?
+  lastRetryAt  DateTime?
+  resolvedAt   DateTime?
+  createdAt    DateTime      @default(now())
+
+  @@index([createdAt])
+  @@index([retryStatus])
+  @@index([operation])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+// ---------------------------------------------------------------------
+// デモ用シミュレーター（外部プラットフォームの模擬データ）
+// 実連携に切り替えた場合は使用されません。
+// ---------------------------------------------------------------------
+
+/// 模擬 ATBB / ITANDI BB 上の物件データ（各プラットフォーム固有の生データ形式）
+model DemoSourceRecord {
+  id         String           @id @default(uuid()) @db.Uuid
+  source     SourceCode
+  externalId String
+  raw        Json
+  status     DemoSourceStatus @default(ACTIVE)
+  /// false の間はプラットフォーム上に未公開（新着として順次公開される）
+  released   Boolean          @default(true)
+  releaseSeq Int              @default(0)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  @@unique([source, externalId])
+  @@index([source, released, status])
+}
+
+/// 模擬ジモティー上の掲載データ
+model DemoJimotyListing {
+  id             String   @id @default(uuid()) @db.Uuid
+  externalId     String   @unique
+  idempotencyKey String   @unique
+  title          String
+  body           String
+  price          Int
+  area           String
+  imageUrls      String[]
+  status         String   @default("active")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
