@@ -1,0 +1,86 @@
+# タダヘヤ 物件収集・自動掲載管理システム
+#   起動:   docker compose up -d --build
+#   初回:   migrate サービスがマイグレーションとデモデータ投入を自動実行します
+#   ログ:   docker compose logs -f app worker
+# 秘密情報は .env に記載してください（このファイルには記載しない）。
+name: tadaheya
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-tadaheya}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD を .env に設定してください}@db:5432/${POSTGRES_DB:-tadaheya}
+  REDIS_URL: redis://redis:6379
+  AUTH_SECRET: ${AUTH_SECRET:?AUTH_SECRET を .env に設定してください}
+  AUTH_TRUST_HOST: ${AUTH_TRUST_HOST:-true}
+  INTEGRATION_MODE: ${INTEGRATION_MODE:-demo}
+  AI_PROVIDER: ${AI_PROVIDER:-mock}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  ANTHROPIC_MODEL: ${ANTHROPIC_MODEL:-claude-opus-5-5}
+  LOG_LEVEL: ${LOG_LEVEL:-info}
+  # ジョブは worker サービスが BullMQ 経由で実行
+  INLINE_SCHEDULER: "false"
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tadaheya}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD を .env に設定してください}
+      POSTGRES_DB: ${POSTGRES_DB:-tadaheya}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: tools }
+    environment:
+      <<: *app-env
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@tadaheya.jp}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?SEED_ADMIN_PASSWORD を .env に設定してください}
+      SEED_DEMO: ${SEED_DEMO:-true}
+    command: ["sh", "-c", "npx prisma migrate deploy && if [ \"$$SEED_DEMO\" = \"true\" ]; then npx tsx prisma/seed.ts; fi"]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  app:
+    build: { context: ., target: web }
+    restart: unless-stopped
+    environment: *app-env
+    ports:
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    build: { context: ., target: tools }
+    restart: unless-stopped
+    environment:
+      <<: *app-env
+      WORKER_CONCURRENCY: ${WORKER_CONCURRENCY:-2}
+    command: ["npm", "run", "worker"]
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:
+  redisdata:
