@@ -34,6 +34,7 @@
 | メソッド | パス | 権限 | 説明 |
 | --- | --- | --- | --- |
 | GET | `/api/health` | 不要 | `{ status, database, jobDriver, time }` |
+| GET / POST | `/api/cron/tick` | `Authorization: Bearer <CRON_SECRET>` | 実行時刻を過ぎた自動化の登録・実行、取り残されたジョブの再投入。`{ ok, enqueued, time }` |
 | GET | `/api/dashboard/stats` | VIEWER | ダッシュボード統計（DB 集計） |
 | GET | `/api/jobs?ids=<uuid,...>&limit=30` | VIEWER | ジョブ一覧・指定ジョブの状態（進捗ポーリング用） |
 | GET | `/api/jobs/:id` | VIEWER | ジョブの詳細 |

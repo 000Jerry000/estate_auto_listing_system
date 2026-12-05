@@ -106,7 +106,7 @@ export default async function SettingsPage() {
                   { label: "連携モード（INTEGRATION_MODE）", value: mode === "demo" ? <Badge tone="amber">デモ（模擬連携）</Badge> : <Badge tone="blue">{mode}</Badge> },
                   { label: "物件取得元", value: "ATBB・ITANDI BB（模擬アダプター）" },
                   { label: "ジモティー投稿", value: "模擬ジモティー（実際の掲載は行いません）" },
-                  { label: "ジョブ実行方式", value: getJobDriver().name === "bullmq" ? "BullMQ / Redis（ワーカー）" : "アプリ内実行（REDIS_URL 未設定）" },
+                  { label: "ジョブ実行方式", value: { bullmq: "BullMQ / Redis（ワーカー）", serverless: "サーバーレス実行（Vercel・定期実行は /api/cron/tick）", inline: "アプリ内実行（REDIS_URL 未設定）" }[getJobDriver().name] },
                   { label: "Claude API キー", value: hasAnthropicKey ? "設定済み（値は表示しません）" : "未設定" },
                 ]}
               />

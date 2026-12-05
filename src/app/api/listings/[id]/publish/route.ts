@@ -4,6 +4,9 @@ import { NotFoundError } from "@/lib/errors";
 import { publishListing } from "@/server/publishing/service";
 import { audit } from "@/server/logging/audit";
 
+// ジョブはレスポンス後に同じ関数内で実行されるため、実行時間の上限を確保（Vercel Hobby の上限 300 秒）
+export const maxDuration = 300;
+
 export const POST = apiRoute({ role: "OPERATOR", rateLimit: { limit: 30, windowMs: 60_000 } }, async ({ params, user, ip }) => {
   if (!z.string().uuid().safeParse(params.id).success) throw new NotFoundError("掲載が見つかりません。");
   const res = await publishListing(params.id, { userId: user.id });

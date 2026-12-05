@@ -5,6 +5,9 @@ import { LISTING_STATUS } from "@/lib/labels";
 import { prisma } from "@/lib/db";
 import { generateListingContent } from "@/server/content/service";
 
+// ジョブはレスポンス後に同じ関数内で実行されるため、実行時間の上限を確保（Vercel Hobby の上限 300 秒）
+export const maxDuration = 300;
+
 const body = z.object({ templateId: z.string().uuid().nullish() });
 
 export const POST = apiRoute({ role: "OPERATOR", body, rateLimit: { limit: 30, windowMs: 60_000 } }, async ({ params, body, user }) => {

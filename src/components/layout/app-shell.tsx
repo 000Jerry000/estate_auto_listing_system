@@ -32,7 +32,7 @@ export function AppShell({ user, badges, integrationMode, queueMode, signOutActi
           </div>
           <div className="mt-1.5 flex items-center justify-between">
             <span>ジョブ実行</span>
-            <span className="font-medium text-foreground/70">{queueMode === "bullmq" ? "BullMQ / Redis" : "アプリ内実行"}</span>
+            <span className="font-medium text-foreground/70">{queueMode === "bullmq" ? "BullMQ / Redis" : queueMode === "serverless" ? "サーバーレス実行" : "アプリ内実行"}</span>
           </div>
         </div>
       </aside>

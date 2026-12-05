@@ -22,6 +22,7 @@
 ```
 
 - Redis 未設定時（開発・デモ）は **インラインドライバー** が Web プロセス内でジョブを実行し、`instrumentation.ts` がスケジューラーを起動します。
+- Vercel 上では **サーバーレスドライバー** が `after()` でレスポンス送信後に同じ関数内でジョブを実行し、定期実行は `/api/cron/tick`（`CRON_SECRET` で認証）から行います（[deploy-vercel.md](deploy-vercel.md)）。
 - ジョブの状態・進捗・結果は常に `AutomationJob` テーブルに保存されるため、ドライバーに関係なく画面からポーリングで確認できます。
 
 ## 業務フロー

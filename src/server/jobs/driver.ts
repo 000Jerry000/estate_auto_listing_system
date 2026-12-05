@@ -1,13 +1,17 @@
 /**
  * ジョブ実行ドライバー。
  *  - BullMQ ドライバー: REDIS_URL が設定されている場合。ワーカープロセス（npm run worker）が実行します。
+ *  - サーバーレス ドライバー: Vercel 上（VERCEL=1）。レスポンス送信後に同じ関数内で実行します（next/server の after）。
+ *    関数の最大実行時間（Hobby: 300秒）を超える処理はできません。長い待機を伴う再試行は定期実行（/api/cron/tick）で再投入されます。
  *  - インライン ドライバー: Redis 未設定時。Web プロセス内で非同期に実行します（デモ・開発用）。
- * どちらの場合もジョブの状態・結果は AutomationJob テーブルに保存されます。
+ * いずれの場合もジョブの状態・結果は AutomationJob テーブルに保存されます。
  */
 import { consoleLog } from "@/server/logging/logger";
 
+export type JobDriverName = "bullmq" | "inline" | "serverless";
+
 export interface JobDriver {
-  readonly name: "bullmq" | "inline";
+  readonly name: JobDriverName;
   dispatch(jobId: string, opts?: { delayMs?: number }): Promise<void>;
 }
 
@@ -40,6 +44,42 @@ class InlineDriver implements JobDriver {
   }
 }
 
+/** サーバーレス環境で、同じ関数内で待機してから再試行する最大の待ち時間（これより長い場合は定期実行で再投入） */
+const SERVERLESS_MAX_INLINE_DELAY_MS = 120_000;
+
+class ServerlessDriver implements JobDriver {
+  readonly name = "serverless" as const;
+  async dispatch(jobId: string, opts: { delayMs?: number } = {}) {
+    if ((opts.delayMs ?? 0) > SERVERLESS_MAX_INLINE_DELAY_MS) return; // スケジューラーが後で再投入
+    const task = async () => {
+      let wait = opts.delayMs ?? 0;
+      for (let i = 0; i < 5; i++) {
+        if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+        if (!runner) {
+          consoleLog("error", "job runner is not registered");
+          return;
+        }
+        try {
+          const res = await runner(jobId);
+          if (!res || res.retryDelayMs === undefined || res.retryDelayMs > SERVERLESS_MAX_INLINE_DELAY_MS) return;
+          wait = res.retryDelayMs;
+        } catch (err) {
+          consoleLog("error", "serverless job crashed", { jobId, err: String(err) });
+          return;
+        }
+      }
+    };
+    try {
+      // レスポンス送信後も関数を維持してジョブを実行（maxDuration まで）
+      const { after } = await import("next/server");
+      after(task);
+    } catch {
+      // リクエスト外（スクリプト等）から呼ばれた場合
+      void task();
+    }
+  }
+}
+
 class BullMQDriver implements JobDriver {
   readonly name = "bullmq" as const;
   private queuePromise: Promise<import("bullmq").Queue> | null = null;
@@ -65,9 +105,19 @@ const globalForDriver = globalThis as unknown as { __jobDriver?: JobDriver };
 
 export function getJobDriver(): JobDriver {
   if (!globalForDriver.__jobDriver) {
-    globalForDriver.__jobDriver = process.env.REDIS_URL ? new BullMQDriver() : new InlineDriver();
+    globalForDriver.__jobDriver = createDriver();
   }
   return globalForDriver.__jobDriver;
+}
+
+function createDriver(): JobDriver {
+  const forced = process.env.JOB_DRIVER;
+  if (forced === "bullmq") return new BullMQDriver();
+  if (forced === "serverless") return new ServerlessDriver();
+  if (forced === "inline") return new InlineDriver();
+  // Vercel では常駐ワーカーを動かせないため、REDIS_URL があってもサーバーレス実行にする
+  if (process.env.VERCEL) return new ServerlessDriver();
+  return process.env.REDIS_URL ? new BullMQDriver() : new InlineDriver();
 }
 
 export function setJobDriver(driver: JobDriver | null) {

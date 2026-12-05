@@ -36,8 +36,15 @@ export default async function AutomationPage() {
       <PageHeader title="自動化設定" description="物件の取得・監視・投稿などの自動実行スケジュールを設定します。自動実行がOFFでも「今すぐ実行」で手動実行できます。" />
       <div className="mb-4 rounded-lg border bg-surface px-4 py-2.5 text-xs text-muted-foreground">
         実行方式：
-        <span className="font-medium text-foreground">{driver === "bullmq" ? "ジョブキュー（BullMQ / Redis）でワーカーが実行" : "アプリ内で実行（Redis 未設定のためインライン実行）"}</span>
+        <span className="font-medium text-foreground">
+          {driver === "bullmq" ? "ジョブキュー（BullMQ / Redis）でワーカーが実行" : driver === "serverless" ? "サーバーレス実行（Vercel）" : "アプリ内で実行（Redis 未設定のためインライン実行）"}
+        </span>
         ・同じ種類のジョブは同時に1つだけ実行され、スケジュールの重複登録は冪等キーで防止されます。
+        {driver === "serverless" && (
+          <span className="mt-1 block">
+            定期実行は定期実行エンドポイント（/api/cron/tick）が呼び出されたときに、実行時刻を過ぎた自動化をまとめて実行します。呼び出し間隔より短い実行間隔は、次の呼び出しまで待機します。
+          </span>
+        )}
         {!isAdmin && <span className="ml-1">設定の変更は管理者のみ可能です。</span>}
       </div>
 

@@ -8,7 +8,14 @@ function createClient() {
   if (!connectionString) {
     throw new Error("DATABASE_URL が設定されていません。.env を確認してください。");
   }
-  const adapter = new PrismaPg({ connectionString, max: Number(process.env.DB_POOL_SIZE ?? 10) });
+  // サーバーレス（Vercel）では関数インスタンスごとに接続を持つため、少数の接続で短時間に解放する
+  const serverless = !!process.env.VERCEL;
+  const adapter = new PrismaPg({
+    connectionString,
+    max: Number(process.env.DB_POOL_SIZE ?? (serverless ? 5 : 10)),
+    idleTimeoutMillis: serverless ? 5_000 : 30_000,
+    connectionTimeoutMillis: 15_000,
+  });
   return new PrismaClient({ adapter });
 }
 

@@ -6,6 +6,9 @@ import { enqueueJob } from "@/server/jobs";
 import { queueForPublishing, requestDeactivation } from "@/server/publishing/service";
 import { audit } from "@/server/logging/audit";
 
+// ジョブはレスポンス後に同じ関数内で実行されるため、実行時間の上限を確保（Vercel Hobby の上限 300 秒）
+export const maxDuration = 300;
+
 const body = z.object({
   action: z.enum(["publish", "deactivate", "monitor"]),
   ids: z.array(z.string().uuid()).min(1, "物件を選択してください").max(200, "一度に操作できるのは200件までです"),

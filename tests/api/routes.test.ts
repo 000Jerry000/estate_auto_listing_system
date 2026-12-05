@@ -9,6 +9,7 @@ import { POST as createUserRoute } from "@/app/api/users/route";
 import { POST as publishPropertyRoute } from "@/app/api/properties/[id]/publish/route";
 import { PATCH as patchSourceRecord } from "@/app/api/demo/source-records/[id]/route";
 import { GET as health } from "@/app/api/health/route";
+import { GET as cronTick } from "@/app/api/cron/tick/route";
 
 function req(method: string, url: string, body?: unknown) {
   return new NextRequest(new URL(url, "http://localhost:3000"), {
@@ -127,5 +128,36 @@ describe("API（認証・権限・入力検証）", () => {
     const json = await res.json();
     expect(json.status).toBe("ok");
     expect(JSON.stringify(json)).not.toMatch(/postgres|password/i);
+  });
+
+  it("定期実行エンドポイントは CRON_SECRET で認証し、実行時刻を過ぎた自動化を登録する", async () => {
+    const prev = process.env.CRON_SECRET;
+    process.env.CRON_SECRET = "test-cron-secret-0123456789";
+    try {
+      const call = (auth?: string) =>
+        cronTick(new NextRequest(new URL("/api/cron/tick", "http://localhost:3000"), { headers: auth ? { authorization: auth } : {} }));
+      expect((await call()).status).toBe(401);
+      expect((await call("Bearer wrong-secret-0123456789xx")).status).toBe(401);
+
+      await prisma.automationSetting.updateMany({ data: { enabled: false } });
+      await prisma.automationSetting.update({ where: { jobType: "MONITOR_AVAILABILITY" }, data: { enabled: true, nextRunAt: new Date(Date.now() - 60_000) } });
+      const res = await call("Bearer test-cron-secret-0123456789");
+      expect(res.status).toBe(200);
+      expect((await res.json()).enqueued).toBe(1);
+      expect(await prisma.automationJob.count({ where: { type: "MONITOR_AVAILABILITY", trigger: "SCHEDULE" } })).toBe(1);
+    } finally {
+      process.env.CRON_SECRET = prev;
+    }
+  });
+
+  it("CRON_SECRET が未設定の場合は定期実行エンドポイントを拒否する", async () => {
+    const prev = process.env.CRON_SECRET;
+    delete process.env.CRON_SECRET;
+    try {
+      const res = await cronTick(new NextRequest(new URL("/api/cron/tick", "http://localhost:3000"), { headers: { authorization: "Bearer " } }));
+      expect(res.status).toBe(401);
+    } finally {
+      process.env.CRON_SECRET = prev;
+    }
   });
 });

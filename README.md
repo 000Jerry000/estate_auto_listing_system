@@ -109,6 +109,11 @@ npm run lint              # 型チェック
 
 ---
 
+## Vercel へのデプロイ
+
+Vercel（Hobby プラン可）＋ Neon（PostgreSQL）でのデプロイ手順は [docs/deploy-vercel.md](docs/deploy-vercel.md) を参照してください。
+Vercel 上ではジョブはサーバーレス実行（レスポンス後に同じ関数内で実行）となり、定期実行は `/api/cron/tick`（`CRON_SECRET` で認証）から行います。
+
 ## 本番デプロイ（VPS・Docker Compose）
 
 構成: `db`（PostgreSQL 18）・`redis`（Redis 8）・`migrate`（マイグレーション・初期データ、起動時に1回）・`app`（Next.js）・`worker`（BullMQ ワーカー＋スケジューラー）

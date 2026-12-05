@@ -4,6 +4,9 @@ import { NotFoundError } from "@/lib/errors";
 import { executeDeactivation, requestDeactivation } from "@/server/publishing/service";
 import { audit } from "@/server/logging/audit";
 
+// ジョブはレスポンス後に同じ関数内で実行されるため、実行時間の上限を確保（Vercel Hobby の上限 300 秒）
+export const maxDuration = 300;
+
 const body = z.object({
   reason: z.string().trim().min(1).max(200).default("管理画面から手動で停止"),
   /** true の場合、停止タスクの作成後すぐに停止処理を実行 */

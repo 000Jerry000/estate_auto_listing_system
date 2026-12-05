@@ -3,6 +3,9 @@ import { apiRoute } from "@/lib/api";
 import { NotFoundError } from "@/lib/errors";
 import { syncListingStatus } from "@/server/publishing/service";
 
+// ジョブはレスポンス後に同じ関数内で実行されるため、実行時間の上限を確保（Vercel Hobby の上限 300 秒）
+export const maxDuration = 300;
+
 const EXTERNAL = { active: "掲載中", closed: "停止", deleted: "削除" } as const;
 
 export const POST = apiRoute({ role: "OPERATOR" }, async ({ params, user }) => {

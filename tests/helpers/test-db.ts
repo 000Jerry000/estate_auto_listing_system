@@ -29,7 +29,7 @@ export async function ensureDatabase(url: string) {
 
 export function migrate(url: string) {
   assertTestDatabase(url);
-  execSync("npx prisma migrate deploy", { stdio: "pipe", env: { ...process.env, DATABASE_URL: url } });
+  execSync("npx prisma migrate deploy", { stdio: "pipe", env: { ...process.env, DATABASE_URL: url, DATABASE_URL_UNPOOLED: url, DIRECT_DATABASE_URL: url } });
 }
 
 /** すべてのテーブルを空にします（マイグレーション履歴は保持） */

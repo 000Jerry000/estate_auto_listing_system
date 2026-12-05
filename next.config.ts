@@ -8,7 +8,8 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Docker 用の standalone 出力（Vercel ではプラットフォームが独自にビルドするため不要）
+  output: process.env.VERCEL ? undefined : "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["bullmq", "ioredis", "pg", "embedded-postgres"],
   async headers() {

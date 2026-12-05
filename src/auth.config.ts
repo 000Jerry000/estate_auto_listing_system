@@ -6,7 +6,8 @@ import type { NextAuthConfig } from "next-auth";
 export const authConfig = {
   pages: { signIn: "/login" },
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
-  trustHost: process.env.AUTH_TRUST_HOST === "true" || process.env.NODE_ENV !== "production",
+  // Vercel ではホスト名をプラットフォームが保証するため信頼する
+  trustHost: process.env.AUTH_TRUST_HOST === "true" || !!process.env.VERCEL || process.env.NODE_ENV !== "production",
   providers: [],
   callbacks: {
     authorized({ auth, request }) {
@@ -18,6 +19,8 @@ export const authConfig = {
         return true;
       }
       if (pathname === "/api/health") return true;
+      // 定期実行（CRON_SECRET でルート側が認証）
+      if (pathname === "/api/cron/tick") return true;
       if (pathname.startsWith("/api/")) {
         return isLoggedIn ? true : Response.json({ error: "ログインが必要です。" }, { status: 401 });
       }

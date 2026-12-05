@@ -5,6 +5,9 @@ import { JOB_TYPE } from "@/lib/labels";
 import { enqueueJob } from "@/server/jobs";
 import { audit } from "@/server/logging/audit";
 
+// ジョブはレスポンス後に同じ関数内で実行されるため、実行時間の上限を確保（Vercel Hobby の上限 300 秒）
+export const maxDuration = 300;
+
 const JOB_TYPES = Object.keys(JOB_TYPE) as [keyof typeof JOB_TYPE, ...(keyof typeof JOB_TYPE)[]];
 const body = z.object({ full: z.boolean().optional() });
 
